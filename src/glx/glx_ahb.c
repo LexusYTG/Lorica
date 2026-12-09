@@ -342,7 +342,7 @@ static int mk(buf_t *b, Window win, int w, int h, EGLDisplay ed) {
     AHardwareBuffer_Desc d; memset(&d, 0, sizeof(d));
     d.width = w; d.height = h; d.layers = 1;
     d.format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM;
-    d.usage = AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT | AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE;
+    d.usage = AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT | AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_CPU_READ_RARELY | AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY;
     if (a_alloc(&d, &b->ahb) != 0 || !b->ahb) { fprintf(stderr, "LIBGL: AHB: allocate fallo\n"); return 0; }
     // Ancho de fila real del buffer (en pixeles): puede ser mayor que el ancho pedido.
     AHardwareBuffer_Desc dd; memset(&dd, 0, sizeof(dd)); a_describe(b->ahb, &dd);
