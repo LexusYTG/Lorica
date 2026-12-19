@@ -74,6 +74,290 @@
 #define GL_BUFFER_MAP_OFFSET 0x9121
 #endif
 
+/* ARB_internalformat_query2 (GL 4.3): enums de escritorio ausentes en los headers de ES */
+#ifndef GL_INTERNALFORMAT_SUPPORTED
+#define GL_INTERNALFORMAT_SUPPORTED 0x826F
+#endif
+#ifndef GL_INTERNALFORMAT_PREFERRED
+#define GL_INTERNALFORMAT_PREFERRED 0x8270
+#endif
+#ifndef GL_INTERNALFORMAT_RED_SIZE
+#define GL_INTERNALFORMAT_RED_SIZE 0x8271
+#endif
+#ifndef GL_INTERNALFORMAT_GREEN_SIZE
+#define GL_INTERNALFORMAT_GREEN_SIZE 0x8272
+#endif
+#ifndef GL_INTERNALFORMAT_BLUE_SIZE
+#define GL_INTERNALFORMAT_BLUE_SIZE 0x8273
+#endif
+#ifndef GL_INTERNALFORMAT_ALPHA_SIZE
+#define GL_INTERNALFORMAT_ALPHA_SIZE 0x8274
+#endif
+#ifndef GL_INTERNALFORMAT_DEPTH_SIZE
+#define GL_INTERNALFORMAT_DEPTH_SIZE 0x8275
+#endif
+#ifndef GL_INTERNALFORMAT_STENCIL_SIZE
+#define GL_INTERNALFORMAT_STENCIL_SIZE 0x8276
+#endif
+#ifndef GL_INTERNALFORMAT_SHARED_SIZE
+#define GL_INTERNALFORMAT_SHARED_SIZE 0x8277
+#endif
+#ifndef GL_INTERNALFORMAT_RED_TYPE
+#define GL_INTERNALFORMAT_RED_TYPE 0x8278
+#endif
+#ifndef GL_INTERNALFORMAT_GREEN_TYPE
+#define GL_INTERNALFORMAT_GREEN_TYPE 0x8279
+#endif
+#ifndef GL_INTERNALFORMAT_BLUE_TYPE
+#define GL_INTERNALFORMAT_BLUE_TYPE 0x827A
+#endif
+#ifndef GL_INTERNALFORMAT_ALPHA_TYPE
+#define GL_INTERNALFORMAT_ALPHA_TYPE 0x827B
+#endif
+#ifndef GL_INTERNALFORMAT_DEPTH_TYPE
+#define GL_INTERNALFORMAT_DEPTH_TYPE 0x827C
+#endif
+#ifndef GL_INTERNALFORMAT_STENCIL_TYPE
+#define GL_INTERNALFORMAT_STENCIL_TYPE 0x827D
+#endif
+#ifndef GL_MAX_WIDTH
+#define GL_MAX_WIDTH 0x827E
+#endif
+#ifndef GL_MAX_HEIGHT
+#define GL_MAX_HEIGHT 0x827F
+#endif
+#ifndef GL_MAX_DEPTH
+#define GL_MAX_DEPTH 0x8280
+#endif
+#ifndef GL_MAX_LAYERS
+#define GL_MAX_LAYERS 0x8281
+#endif
+#ifndef GL_MAX_COMBINED_DIMENSIONS
+#define GL_MAX_COMBINED_DIMENSIONS 0x8282
+#endif
+#ifndef GL_COLOR_COMPONENTS
+#define GL_COLOR_COMPONENTS 0x8283
+#endif
+#ifndef GL_DEPTH_COMPONENTS
+#define GL_DEPTH_COMPONENTS 0x8284
+#endif
+#ifndef GL_STENCIL_COMPONENTS
+#define GL_STENCIL_COMPONENTS 0x8285
+#endif
+#ifndef GL_COLOR_RENDERABLE
+#define GL_COLOR_RENDERABLE 0x8286
+#endif
+#ifndef GL_DEPTH_RENDERABLE
+#define GL_DEPTH_RENDERABLE 0x8287
+#endif
+#ifndef GL_STENCIL_RENDERABLE
+#define GL_STENCIL_RENDERABLE 0x8288
+#endif
+#ifndef GL_FRAMEBUFFER_RENDERABLE
+#define GL_FRAMEBUFFER_RENDERABLE 0x8289
+#endif
+#ifndef GL_FRAMEBUFFER_RENDERABLE_LAYERED
+#define GL_FRAMEBUFFER_RENDERABLE_LAYERED 0x828A
+#endif
+#ifndef GL_FRAMEBUFFER_BLEND
+#define GL_FRAMEBUFFER_BLEND 0x828B
+#endif
+#ifndef GL_READ_PIXELS
+#define GL_READ_PIXELS 0x828C
+#endif
+#ifndef GL_READ_PIXELS_FORMAT
+#define GL_READ_PIXELS_FORMAT 0x828D
+#endif
+#ifndef GL_READ_PIXELS_TYPE
+#define GL_READ_PIXELS_TYPE 0x828E
+#endif
+#ifndef GL_TEXTURE_IMAGE_FORMAT
+#define GL_TEXTURE_IMAGE_FORMAT 0x828F
+#endif
+#ifndef GL_TEXTURE_IMAGE_TYPE
+#define GL_TEXTURE_IMAGE_TYPE 0x8290
+#endif
+#ifndef GL_GET_TEXTURE_IMAGE_FORMAT
+#define GL_GET_TEXTURE_IMAGE_FORMAT 0x8291
+#endif
+#ifndef GL_GET_TEXTURE_IMAGE_TYPE
+#define GL_GET_TEXTURE_IMAGE_TYPE 0x8292
+#endif
+#ifndef GL_MIPMAP
+#define GL_MIPMAP 0x8293
+#endif
+#ifndef GL_MANUAL_GENERATE_MIPMAP
+#define GL_MANUAL_GENERATE_MIPMAP 0x8294
+#endif
+#ifndef GL_AUTO_GENERATE_MIPMAP
+#define GL_AUTO_GENERATE_MIPMAP 0x8295
+#endif
+#ifndef GL_COLOR_ENCODING
+#define GL_COLOR_ENCODING 0x8296
+#endif
+#ifndef GL_SRGB_READ
+#define GL_SRGB_READ 0x8297
+#endif
+#ifndef GL_SRGB_WRITE
+#define GL_SRGB_WRITE 0x8298
+#endif
+#ifndef GL_SRGB_DECODE_ARB
+#define GL_SRGB_DECODE_ARB 0x8299
+#endif
+#ifndef GL_FILTER
+#define GL_FILTER 0x829A
+#endif
+#ifndef GL_VERTEX_TEXTURE
+#define GL_VERTEX_TEXTURE 0x829B
+#endif
+#ifndef GL_TESS_CONTROL_TEXTURE
+#define GL_TESS_CONTROL_TEXTURE 0x829C
+#endif
+#ifndef GL_TESS_EVALUATION_TEXTURE
+#define GL_TESS_EVALUATION_TEXTURE 0x829D
+#endif
+#ifndef GL_GEOMETRY_TEXTURE
+#define GL_GEOMETRY_TEXTURE 0x829E
+#endif
+#ifndef GL_FRAGMENT_TEXTURE
+#define GL_FRAGMENT_TEXTURE 0x829F
+#endif
+#ifndef GL_COMPUTE_TEXTURE
+#define GL_COMPUTE_TEXTURE 0x82A0
+#endif
+#ifndef GL_TEXTURE_SHADOW
+#define GL_TEXTURE_SHADOW 0x82A1
+#endif
+#ifndef GL_TEXTURE_GATHER
+#define GL_TEXTURE_GATHER 0x82A2
+#endif
+#ifndef GL_TEXTURE_GATHER_SHADOW
+#define GL_TEXTURE_GATHER_SHADOW 0x82A3
+#endif
+#ifndef GL_SHADER_IMAGE_LOAD
+#define GL_SHADER_IMAGE_LOAD 0x82A4
+#endif
+#ifndef GL_SHADER_IMAGE_STORE
+#define GL_SHADER_IMAGE_STORE 0x82A5
+#endif
+#ifndef GL_SHADER_IMAGE_ATOMIC
+#define GL_SHADER_IMAGE_ATOMIC 0x82A6
+#endif
+#ifndef GL_IMAGE_TEXEL_SIZE
+#define GL_IMAGE_TEXEL_SIZE 0x82A7
+#endif
+#ifndef GL_IMAGE_COMPATIBILITY_CLASS
+#define GL_IMAGE_COMPATIBILITY_CLASS 0x82A8
+#endif
+#ifndef GL_IMAGE_PIXEL_FORMAT
+#define GL_IMAGE_PIXEL_FORMAT 0x82A9
+#endif
+#ifndef GL_IMAGE_PIXEL_TYPE
+#define GL_IMAGE_PIXEL_TYPE 0x82AA
+#endif
+#ifndef GL_SIMULTANEOUS_TEXTURE_AND_DEPTH_TEST
+#define GL_SIMULTANEOUS_TEXTURE_AND_DEPTH_TEST 0x82AC
+#endif
+#ifndef GL_SIMULTANEOUS_TEXTURE_AND_STENCIL_TEST
+#define GL_SIMULTANEOUS_TEXTURE_AND_STENCIL_TEST 0x82AD
+#endif
+#ifndef GL_SIMULTANEOUS_TEXTURE_AND_DEPTH_WRITE
+#define GL_SIMULTANEOUS_TEXTURE_AND_DEPTH_WRITE 0x82AE
+#endif
+#ifndef GL_SIMULTANEOUS_TEXTURE_AND_STENCIL_WRITE
+#define GL_SIMULTANEOUS_TEXTURE_AND_STENCIL_WRITE 0x82AF
+#endif
+#ifndef GL_TEXTURE_COMPRESSED
+#define GL_TEXTURE_COMPRESSED 0x86A1
+#endif
+#ifndef GL_TEXTURE_COMPRESSED_BLOCK_WIDTH
+#define GL_TEXTURE_COMPRESSED_BLOCK_WIDTH 0x82B1
+#endif
+#ifndef GL_TEXTURE_COMPRESSED_BLOCK_HEIGHT
+#define GL_TEXTURE_COMPRESSED_BLOCK_HEIGHT 0x82B2
+#endif
+#ifndef GL_TEXTURE_COMPRESSED_BLOCK_SIZE
+#define GL_TEXTURE_COMPRESSED_BLOCK_SIZE 0x82B3
+#endif
+#ifndef GL_CLEAR_BUFFER
+#define GL_CLEAR_BUFFER 0x82B4
+#endif
+#ifndef GL_TEXTURE_VIEW
+#define GL_TEXTURE_VIEW 0x82B5
+#endif
+#ifndef GL_VIEW_COMPATIBILITY_CLASS
+#define GL_VIEW_COMPATIBILITY_CLASS 0x82B6
+#endif
+#ifndef GL_CLEAR_TEXTURE
+#define GL_CLEAR_TEXTURE 0x9365
+#endif
+#ifndef GL_FULL_SUPPORT
+#define GL_FULL_SUPPORT 0x82B7
+#endif
+#ifndef GL_CAVEAT_SUPPORT
+#define GL_CAVEAT_SUPPORT 0x82B8
+#endif
+#ifndef GL_IMAGE_CLASS_4_X_32
+#define GL_IMAGE_CLASS_4_X_32 0x82B9
+#endif
+#ifndef GL_IMAGE_CLASS_2_X_32
+#define GL_IMAGE_CLASS_2_X_32 0x82BA
+#endif
+#ifndef GL_IMAGE_CLASS_1_X_32
+#define GL_IMAGE_CLASS_1_X_32 0x82BB
+#endif
+#ifndef GL_IMAGE_CLASS_4_X_16
+#define GL_IMAGE_CLASS_4_X_16 0x82BC
+#endif
+#ifndef GL_IMAGE_CLASS_2_X_16
+#define GL_IMAGE_CLASS_2_X_16 0x82BD
+#endif
+#ifndef GL_IMAGE_CLASS_1_X_16
+#define GL_IMAGE_CLASS_1_X_16 0x82BE
+#endif
+#ifndef GL_IMAGE_CLASS_4_X_8
+#define GL_IMAGE_CLASS_4_X_8 0x82BF
+#endif
+#ifndef GL_IMAGE_CLASS_2_X_8
+#define GL_IMAGE_CLASS_2_X_8 0x82C0
+#endif
+#ifndef GL_IMAGE_CLASS_1_X_8
+#define GL_IMAGE_CLASS_1_X_8 0x82C1
+#endif
+#ifndef GL_IMAGE_CLASS_11_11_10
+#define GL_IMAGE_CLASS_11_11_10 0x82C2
+#endif
+#ifndef GL_IMAGE_CLASS_10_10_10_2
+#define GL_IMAGE_CLASS_10_10_10_2 0x82C3
+#endif
+#ifndef GL_VIEW_CLASS_128_BITS
+#define GL_VIEW_CLASS_128_BITS 0x82C4
+#endif
+#ifndef GL_VIEW_CLASS_96_BITS
+#define GL_VIEW_CLASS_96_BITS 0x82C5
+#endif
+#ifndef GL_VIEW_CLASS_64_BITS
+#define GL_VIEW_CLASS_64_BITS 0x82C6
+#endif
+#ifndef GL_VIEW_CLASS_48_BITS
+#define GL_VIEW_CLASS_48_BITS 0x82C7
+#endif
+#ifndef GL_VIEW_CLASS_32_BITS
+#define GL_VIEW_CLASS_32_BITS 0x82C8
+#endif
+#ifndef GL_VIEW_CLASS_24_BITS
+#define GL_VIEW_CLASS_24_BITS 0x82C9
+#endif
+#ifndef GL_VIEW_CLASS_16_BITS
+#define GL_VIEW_CLASS_16_BITS 0x82CA
+#endif
+#ifndef GL_VIEW_CLASS_8_BITS
+#define GL_VIEW_CLASS_8_BITS 0x82CB
+#endif
+#ifndef GL_SRGB
+#define GL_SRGB 0x8C40
+#endif
+
 /* tipos de GL desktop ausentes en GLES */
 #ifndef GL_VERSION_1_1
 typedef double GLdouble;
@@ -626,6 +910,8 @@ typedef double GLclampd;
     X(void, glPopDebugGroup, (void)) \
     X(void, glObjectLabel, (GLenum,GLuint,GLsizei,const GLchar*)) \
     X(void, glGetObjectLabel, (GLenum,GLuint,GLsizei,GLsizei*,GLchar*)) \
+    X(void, glObjectPtrLabel, (const void*,GLsizei,const GLchar*)) \
+    X(void, glGetObjectPtrLabel, (const void*,GLsizei,GLsizei*,GLchar*)) \
     /* ---- GL 3.3 ---- */ \
     X(void, glQueryCounter, (GLuint,GLenum)) \
     X(void, glGetQueryObjecti64v, (GLuint,GLenum,GLint64*)) \
@@ -1250,6 +1536,7 @@ void gl31_glGetProgramInterfaceiv(GLuint program, GLenum iface, GLenum pname, GL
 GLuint gl31_glGetProgramResourceIndex(GLuint program, GLenum iface, const GLchar* name);
 void gl31_glGetProgramResourceName(GLuint program, GLenum iface, GLuint index, GLsizei bufSize, GLsizei* length, GLchar* name);
 GLint gl31_glGetProgramResourceLocation(GLuint program, GLenum iface, const GLchar* name);
+GLint gl31_glGetProgramResourceLocationIndex(GLuint program, GLenum iface, const GLchar* name);
 void gl31_glGetProgramResourceiv(GLuint program, GLenum iface, GLuint index, GLsizei propCount, const GLenum* props, GLsizei bufSize, GLsizei* length, GLint* params);
 void gl31_glShaderStorageBlockBinding(GLuint program, GLuint index, GLuint binding);
 void gl31_glGenProgramPipelines(GLsizei n, GLuint* pipelines);
@@ -1317,6 +1604,8 @@ void gl31_glDebugMessageInsert(GLenum source, GLenum type, GLuint id, GLenum sev
 void gl31_glPushDebugGroup(GLenum source, GLuint id, GLsizei length, const GLchar* message);
 void gl31_glPopDebugGroup(void);
 void gl31_glObjectLabel(GLenum identifier, GLuint name, GLsizei length, const GLchar* label);
+void gl31_glObjectPtrLabel(const void* ptr, GLsizei length, const GLchar* label);
+void gl31_glGetObjectPtrLabel(const void* ptr, GLsizei bufSize, GLsizei* length, GLchar* label);
 void gl31_glGetObjectLabel(GLenum identifier, GLuint name, GLsizei bufSize, GLsizei* length, GLchar* label);
 GLuint gl31_glGetDebugMessageLog(GLuint count, GLsizei bufSize, GLenum* sources, GLenum* types, GLuint* ids, GLenum* severities, GLsizei* lengths, GLchar* messageLog);
 void gl31_render_sync_blend(void);
@@ -1359,6 +1648,10 @@ void gl31_glInvalidateBufferSubData(GLuint buffer, GLintptr offset, GLsizeiptr l
 void gl31_glClearBufferData(GLenum target, GLenum ifmt, GLenum format, GLenum type, const void* data);
 void gl31_glClearBufferSubData(GLenum target, GLenum ifmt, GLintptr offset, GLsizeiptr size, GLenum format, GLenum type, const void* data);
 void gl31_glGetInternalformativ(GLenum target, GLenum ifmt, GLenum pname, GLsizei bufSize, GLint* params);
+void gl31_glGetInternalformati64v(GLenum target, GLenum ifmt, GLenum pname, GLsizei bufSize, GLint64* params);
+/* ARB_internalformat_query2 sin backend: 1 = pname resuelto (params[0..*n-1]), 0 = pname desconocido,
+ * -1 = formato no conocido. Implementado en gl31_texture.c (comparte la tabla de formatos). */
+int gl31_internalformat_query(GLenum target, GLenum ifmt, GLenum pname, GLint64* out, int* n);
 void gl31_glGetActiveAtomicCounterBufferiv(GLuint program, GLuint index, GLenum pname, GLint* params);
 GLuint gl31_glCreateShaderProgramv(GLenum type, GLsizei count, const GLchar* const* strings);
 void gl31_glProgramParameteri(GLuint program, GLenum pname, GLint value);

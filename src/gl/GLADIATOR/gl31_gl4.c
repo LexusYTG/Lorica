@@ -142,6 +142,52 @@ void gl31_glGetObjectLabel(GLenum identifier, GLuint name, GLsizei bufSize, GLsi
     if (bufSize > 0 && label) label[0] = 0;
 }
 
+/* glObjectPtrLabel / glGetObjectPtrLabel (KHR_debug, objetos sync). Si el backend los tiene se reenvian;
+ * si no, la etiqueta se guarda aqui para que Get devuelva lo que la app fijo. */
+#define PTRLBL_MAX 64
+#define PTRLBL_LEN 256
+static struct { const void* ptr; char s[PTRLBL_LEN]; GLsizei len; } g_ptrlbl[PTRLBL_MAX];
+
+void gl31_glObjectPtrLabel(const void* ptr, GLsizei length, const GLchar* label)
+{
+    int i, slot = -1;
+    GLsizei n;
+    if (!ptr || !gl31_glIsSync((GLsync)ptr)) { gl31_set_error(GL_INVALID_VALUE); return; }
+    if (length < 0 && length != -1) { gl31_set_error(GL_INVALID_VALUE); return; }
+    n = label ? (length < 0 ? (GLsizei)strlen(label) : length) : 0;
+    if (n >= PTRLBL_LEN) { gl31_set_error(GL_INVALID_VALUE); return; }  /* GL_MAX_LABEL_LENGTH = 256 */
+    if (gl31_caps.debug && gl31_be.glObjectPtrLabel) { BE(glObjectPtrLabel)(ptr, length, label); return; }
+    for (i = 0; i < PTRLBL_MAX; i++) {
+        if (g_ptrlbl[i].ptr == ptr) { slot = i; break; }
+        if (slot < 0 && !g_ptrlbl[i].ptr) slot = i;
+    }
+    if (slot < 0) return;                      /* tabla llena: etiqueta descartada (solo diagnostico) */
+    if (!label) { g_ptrlbl[slot].ptr = NULL; g_ptrlbl[slot].len = 0; return; }
+    memcpy(g_ptrlbl[slot].s, label, (size_t)n);
+    g_ptrlbl[slot].s[n] = 0;
+    g_ptrlbl[slot].len = n;
+    g_ptrlbl[slot].ptr = ptr;
+}
+
+void gl31_glGetObjectPtrLabel(const void* ptr, GLsizei bufSize, GLsizei* length, GLchar* label)
+{
+    int i;
+    GLsizei n = 0;
+    if (bufSize < 0) { gl31_set_error(GL_INVALID_VALUE); return; }
+    if (!ptr || !gl31_glIsSync((GLsync)ptr)) { gl31_set_error(GL_INVALID_VALUE); return; }
+    if (gl31_caps.debug && gl31_be.glGetObjectPtrLabel) { BE(glGetObjectPtrLabel)(ptr, bufSize, length, label); return; }
+    for (i = 0; i < PTRLBL_MAX; i++)
+        if (g_ptrlbl[i].ptr == ptr) {
+            if (label && bufSize > 0) {
+                n = g_ptrlbl[i].len < bufSize - 1 ? g_ptrlbl[i].len : bufSize - 1;
+                memcpy(label, g_ptrlbl[i].s, (size_t)n);
+            }
+            break;
+        }
+    if (label && bufSize > 0) label[n] = 0;
+    if (length) *length = n;
+}
+
 GLuint gl31_glGetDebugMessageLog(GLuint count, GLsizei bufSize, GLenum* sources, GLenum* types, GLuint* ids,
                                  GLenum* severities, GLsizei* lengths, GLchar* messageLog)
 {
@@ -504,26 +550,76 @@ void gl31_glClearBufferSubData(GLenum target, GLenum ifmt, GLintptr offset, GLsi
 }
 
 /* ---------- consultas ---------- */
-void gl31_glGetInternalformativ(GLenum target, GLenum ifmt, GLenum pname, GLsizei bufSize, GLint* params)
+static int ifq_target_ok(GLenum t)
 {
+    switch (t) {
+        case GL_TEXTURE_1D: case GL_TEXTURE_1D_ARRAY: case GL_TEXTURE_2D: case GL_TEXTURE_2D_ARRAY:
+        case GL_TEXTURE_3D: case GL_TEXTURE_CUBE_MAP: case GL_TEXTURE_CUBE_MAP_ARRAY:
+        case GL_TEXTURE_RECTANGLE: case GL_TEXTURE_BUFFER: case GL_TEXTURE_2D_MULTISAMPLE:
+        case GL_TEXTURE_2D_MULTISAMPLE_ARRAY: case GL_RENDERBUFFER:
+            return 1;
+    }
+    return 0;
+}
+
+/* GL 4.3 / ARB_internalformat_query2. Lo que ES puede responder (muestras, limites de textura) se pide
+ * al backend; las propiedades del formato salen de la tabla propia (gl31_internalformat_query). */
+static void ifq_run(GLenum target, GLenum ifmt, GLenum pname, GLsizei bufSize, GLint64* out, int* nout)
+{
+    int n = 0, r;
+    *nout = 0;
     if (bufSize < 0) { gl31_set_error(GL_INVALID_VALUE); return; }
-    if (!bufSize || !params) return;
+    if (!ifq_target_ok(target)) { gl31_set_error(GL_INVALID_ENUM); return; }
+    if (!bufSize) return;
     switch (pname) {
         case GL_SAMPLES:
         case GL_NUM_SAMPLE_COUNTS:
             if (target == GL_RENDERBUFFER || target == GL_TEXTURE_2D_MULTISAMPLE ||
-                target == GL_TEXTURE_2D_MULTISAMPLE_ARRAY) {
-                BE(glGetInternalformativ)(target, ifmt, pname, bufSize, params);
-                return;
+                (target == GL_TEXTURE_2D_MULTISAMPLE_ARRAY && gl31_caps.ms_array)) {
+                GLint tmp[64];
+                GLsizei lim = pname == GL_SAMPLES ? (bufSize < 64 ? bufSize : 64) : 1;
+                GLsizei i;
+                int mx = pname == GL_SAMPLES ? (int)lim : 1;
+                if (gl31_caps.es31 || target == GL_RENDERBUFFER) {
+                    memset(tmp, 0, sizeof tmp);
+                    BE(glGetInternalformativ)(target, ifmt, pname, lim, tmp);
+                    for (i = 0; i < mx; i++) out[n++] = tmp[i];
+                    *nout = n;
+                    return;
+                }
             }
-            params[0] = pname == GL_NUM_SAMPLE_COUNTS ? 0 : 0;
+            out[0] = 0; *nout = 1;                         /* sin multisample para ese target */
             return;
-        case GL_INTERNALFORMAT_SUPPORTED:
-            params[0] = GL_TRUE;               /* mejor esfuerzo: el backend decide al crear la textura */
-            return;
-        default:
-            params[0] = 0;                     /* el resto de propiedades de GL 4.3 no existen en ES */
+        default: break;
     }
+    r = gl31_internalformat_query(target, ifmt, pname, out, &n);
+    if (r == 0) { gl31_set_error(GL_INVALID_ENUM); return; }
+    if (r < 0) {                       /* formato fuera de la tabla: mejor esfuerzo como antes */
+        out[0] = pname == GL_INTERNALFORMAT_SUPPORTED ? GL_TRUE : 0;
+        n = 1;
+    }
+    *nout = n < bufSize ? n : bufSize;
+}
+
+void gl31_glGetInternalformativ(GLenum target, GLenum ifmt, GLenum pname, GLsizei bufSize, GLint* params)
+{
+    GLint64 v[64];
+    int n = 0, i;
+    if (bufSize > 0 && !params) { gl31_set_error(GL_INVALID_VALUE); return; }
+    ifq_run(target, ifmt, pname, bufSize, v, &n);
+    for (i = 0; i < n; i++) {
+        /* GL 4.3: los valores de 64 bit se recortan al rango de GLint en la version de 32 bit */
+        params[i] = v[i] > 0x7FFFFFFFLL ? 0x7FFFFFFF : v[i] < -0x80000000LL ? (GLint)-0x80000000LL : (GLint)v[i];
+    }
+}
+
+void gl31_glGetInternalformati64v(GLenum target, GLenum ifmt, GLenum pname, GLsizei bufSize, GLint64* params)
+{
+    GLint64 v[64];
+    int n = 0, i;
+    if (bufSize > 0 && !params) { gl31_set_error(GL_INVALID_VALUE); return; }
+    ifq_run(target, ifmt, pname, bufSize, v, &n);
+    for (i = 0; i < n; i++) params[i] = v[i];
 }
 
 /* GL 4.2 -> glGetProgramResourceiv sobre la interfaz GL_ATOMIC_COUNTER_BUFFER de ES 3.1 */

@@ -15,6 +15,7 @@ build test_idx.c
 for t in restart poly prims tf prov2; do ./test_idx $t; done
 build test_pixels.c && ./test_pixels
 build test_gl4misc.c && ./test_gl4misc
+build test_gl43.c && ./test_gl43
 build test_fallback.c && ./test_fallback
 build test_compressed.c && ./test_compressed
 build test_decode.c && ./test_decode

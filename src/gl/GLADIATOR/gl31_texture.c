@@ -2585,3 +2585,257 @@ int gl31_tex_bound_for(GLenum target, GLuint* out)
 }
 
 GLuint gl31_tex_active_unit(void) { return g_active_unit; }
+
+/* ======================================================================================
+ * ARB_internalformat_query2 (GL 4.3) sin backend: propiedades de un formato interno a partir de
+ * la tabla k_fmt y de las capacidades detectadas. Los valores son los que Lorica puede cumplir
+ * sobre ES: FULL_SUPPORT solo si el camino existe de verdad.
+ * ====================================================================================== */
+#ifndef GL_SRGB
+#define GL_SRGB 0x8C40
+#endif
+
+static const fmtinfo_t k_fmt_s8 = { GL_STENCIL_INDEX8, 0,0,0,0,0,8,0, T_UI };
+
+static const fmtinfo_t* ifq_fmt(GLenum f)
+{
+    if (f == GL_STENCIL_INDEX8) return &k_fmt_s8;
+    return fmt_lookup(map_ifmt(f));
+}
+
+static int ifq_is_int(const fmtinfo_t* fi) { return fi->type == T_IN || fi->type == T_UI; }
+static int ifq_nc(const fmtinfo_t* fi) { return (fi->r != 0) + (fi->g != 0) + (fi->b != 0) + (fi->a != 0); }
+static int ifq_srgb(GLenum f) { return f == GL_SRGB8 || f == GL_SRGB8_ALPHA8; }
+
+static int ifq_color_renderable(const fmtinfo_t* fi)
+{
+    GLenum f = fi->f;
+    if (fi->d || fi->s || fi->shared) return 0;                       /* RGB9_E5 es "shared" */
+    if (f == GL_SRGB8 || fi->type == T_SN) return 0;
+    if (f == GL_R11F_G11F_B10F) return gl31_caps.glsl_es >= 320;      /* EXT_color_buffer_float: ES 3.2 */
+    if (ifq_nc(fi) == 3 && f != GL_RGB && f != GL_RGB8 && f != GL_RGB565) return 0;
+    if (fi->type == T_FL) return gl31_caps.glsl_es >= 320;
+    return 1;
+}
+
+/* formatos de ES 3.1 para glBindImageTexture */
+static int ifq_image_fmt(GLenum f)
+{
+    switch (f) {
+        case GL_RGBA32F: case GL_RGBA16F: case GL_R32F: case GL_RGBA8: case GL_RGBA8_SNORM:
+        case GL_RGBA32UI: case GL_RGBA16UI: case GL_RGBA8UI: case GL_R32UI:
+        case GL_RGBA32I: case GL_RGBA16I: case GL_RGBA8I: case GL_R32I:
+            return 1;
+    }
+    return 0;
+}
+
+/* formatos validos para texturas de buffer (y glClearBufferData) */
+static int ifq_buftex_fmt(GLenum f)
+{
+    switch (f) {
+        case GL_R8: case GL_RG8: case GL_RGBA8: case GL_R16F: case GL_RG16F: case GL_RGBA16F:
+        case GL_R32F: case GL_RG32F: case GL_RGBA32F:
+        case GL_R8I: case GL_R16I: case GL_R32I: case GL_R8UI: case GL_R16UI: case GL_R32UI:
+        case GL_RG8I: case GL_RG16I: case GL_RG32I: case GL_RG8UI: case GL_RG16UI: case GL_RG32UI:
+        case GL_RGBA8I: case GL_RGBA16I: case GL_RGBA32I: case GL_RGBA8UI: case GL_RGBA16UI: case GL_RGBA32UI:
+            return 1;
+    }
+    return 0;
+}
+
+static int ifq_bits(const fmtinfo_t* fi) { return fi->r + fi->g + fi->b + fi->a + fi->d + fi->s; }
+
+static int ifq_supported(GLenum target, const fmtinfo_t* fi)
+{
+    int ms = target == GL_TEXTURE_2D_MULTISAMPLE || target == GL_TEXTURE_2D_MULTISAMPLE_ARRAY;
+    if (target == GL_TEXTURE_BUFFER) return ifq_buftex_fmt(fi->f);
+    if (target == GL_RENDERBUFFER || ms) return ifq_color_renderable(fi) || fi->d || fi->s;
+    if (fi->f == GL_STENCIL_INDEX8) return 0;                   /* solo renderbuffer */
+    return 1;
+}
+
+/* formato/tipo de transferencia recomendado (glReadPixels / glTexImage) */
+static void ifq_xfer(const fmtinfo_t* fi, GLenum* fmt, GLenum* type)
+{
+    int nc = ifq_nc(fi), in = ifq_is_int(fi);
+    if (fi->d && fi->s) { *fmt = GL_DEPTH_STENCIL; *type = fi->type == T_FL ? GL_FLOAT_32_UNSIGNED_INT_24_8_REV : GL_UNSIGNED_INT_24_8; return; }
+    if (fi->d) { *fmt = GL_DEPTH_COMPONENT; *type = fi->type == T_FL ? GL_FLOAT : (fi->d == 16 ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT); return; }
+    if (fi->s) { *fmt = GL_STENCIL_INDEX; *type = GL_UNSIGNED_BYTE; return; }
+    *fmt = nc == 1 ? (in ? GL_RED_INTEGER : GL_RED) : nc == 2 ? (in ? GL_RG_INTEGER : GL_RG) :
+           nc == 3 ? (in ? GL_RGB_INTEGER : GL_RGB) : (in ? GL_RGBA_INTEGER : GL_RGBA);
+    if (fi->f == GL_RGB10_A2) *type = GL_UNSIGNED_INT_2_10_10_10_REV;
+    else if (fi->f == GL_RGB10_A2UI) *type = GL_UNSIGNED_INT_2_10_10_10_REV;
+    else if (fi->f == GL_R11F_G11F_B10F) *type = GL_UNSIGNED_INT_10F_11F_11F_REV;
+    else if (fi->f == GL_RGB9_E5) *type = GL_UNSIGNED_INT_5_9_9_9_REV;
+    else if (fi->f == GL_RGB565) *type = GL_UNSIGNED_SHORT_5_6_5;
+    else if (fi->f == GL_RGBA4) *type = GL_UNSIGNED_SHORT_4_4_4_4;
+    else if (fi->f == GL_RGB5_A1) *type = GL_UNSIGNED_SHORT_5_5_5_1;
+    else if (fi->type == T_FL) *type = fi->r == 16 ? GL_HALF_FLOAT : GL_FLOAT;
+    else if (fi->type == T_SN) *type = GL_BYTE;
+    else if (fi->type == T_IN) *type = fi->r == 8 ? GL_BYTE : fi->r == 16 ? GL_SHORT : GL_INT;
+    else if (fi->type == T_UI) *type = fi->r == 8 ? GL_UNSIGNED_BYTE : fi->r == 16 ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT;
+    else *type = GL_UNSIGNED_BYTE;
+}
+
+static GLenum ifq_image_class(const fmtinfo_t* fi)
+{
+    int nc = ifq_nc(fi);
+    if (fi->f == GL_R11F_G11F_B10F) return GL_IMAGE_CLASS_11_11_10;
+    if (fi->f == GL_RGB10_A2 || fi->f == GL_RGB10_A2UI) return GL_IMAGE_CLASS_10_10_10_2;
+    if (fi->r == 32) return nc == 4 ? GL_IMAGE_CLASS_4_X_32 : nc == 2 ? GL_IMAGE_CLASS_2_X_32 : GL_IMAGE_CLASS_1_X_32;
+    if (fi->r == 16) return nc == 4 ? GL_IMAGE_CLASS_4_X_16 : nc == 2 ? GL_IMAGE_CLASS_2_X_16 : GL_IMAGE_CLASS_1_X_16;
+    if (fi->r == 8)  return nc == 4 ? GL_IMAGE_CLASS_4_X_8 : nc == 2 ? GL_IMAGE_CLASS_2_X_8 : GL_IMAGE_CLASS_1_X_8;
+    return GL_NONE;
+}
+
+static GLenum ifq_view_class(int bits)
+{
+    switch (bits) {
+        case 128: return GL_VIEW_CLASS_128_BITS; case 96: return GL_VIEW_CLASS_96_BITS;
+        case 64: return GL_VIEW_CLASS_64_BITS;   case 48: return GL_VIEW_CLASS_48_BITS;
+        case 32: return GL_VIEW_CLASS_32_BITS;   case 24: return GL_VIEW_CLASS_24_BITS;
+        case 16: return GL_VIEW_CLASS_16_BITS;   case 8:  return GL_VIEW_CLASS_8_BITS;
+    }
+    return GL_NONE;
+}
+
+static GLenum ifq_preferred(GLenum f)
+{
+    switch (f) {
+        case GL_RED: return GL_R8;   case GL_RG: return GL_RG8;
+        case GL_RGB: return GL_RGB8; case GL_RGBA: return GL_RGBA8;
+        case GL_DEPTH_COMPONENT: return GL_DEPTH_COMPONENT24;
+        case GL_DEPTH_STENCIL: return GL_DEPTH24_STENCIL8;
+    }
+    return map_ifmt(f);
+}
+
+static int ifq_known_pname(GLenum p)
+{
+    return (p >= GL_INTERNALFORMAT_SUPPORTED && p <= GL_IMAGE_PIXEL_TYPE) ||
+           (p >= GL_SIMULTANEOUS_TEXTURE_AND_DEPTH_TEST && p <= GL_VIEW_COMPATIBILITY_CLASS) ||
+           p == GL_TEXTURE_COMPRESSED || p == GL_CLEAR_TEXTURE;
+}
+
+static GLint64 ifq_geti(GLenum pn) { GLint v = 0; BE(glGetIntegerv)(pn, &v); return v; }
+
+/* 1 = resuelto; 0 = pname desconocido; -1 = formato fuera de la tabla */
+int gl31_internalformat_query(GLenum target, GLenum ifmt, GLenum pname, GLint64* out, int* n)
+{
+    const fmtinfo_t* fi;
+    int sup, tex, arr, rend, filt, img, imgs = 0, ms, bits;
+    GLenum xf = 0, xt = 0;
+    GLint64 w, h, d, l;
+    *n = 1;
+    out[0] = 0;
+    if (!ifq_known_pname(pname)) return 0;
+    fi = ifq_fmt(ifmt);
+    if (!fi) return -1;
+    sup  = ifq_supported(target, fi);
+    tex  = target != GL_RENDERBUFFER && target != GL_TEXTURE_BUFFER;
+    ms   = target == GL_TEXTURE_2D_MULTISAMPLE || target == GL_TEXTURE_2D_MULTISAMPLE_ARRAY;
+    arr  = target == GL_TEXTURE_2D_ARRAY || target == GL_TEXTURE_1D_ARRAY || target == GL_TEXTURE_CUBE_MAP_ARRAY ||
+           target == GL_TEXTURE_2D_MULTISAMPLE_ARRAY;
+    rend = ifq_color_renderable(fi) || fi->d || fi->s;
+    img  = gl31_caps.es31 && ifq_image_fmt(fi->f) && tex && !ms;
+    filt = !ifq_is_int(fi) && fi->type != T_FL ? 1 : (fi->type == T_FL && fi->r <= 16 && !fi->d);
+    if (fi->d) filt = fi->d <= 24 && !fi->s;
+    bits = ifq_bits(fi);
+    if (pname == GL_INTERNALFORMAT_SUPPORTED) { out[0] = sup ? GL_TRUE : GL_FALSE; return 1; }
+    if (!sup) return 1;                                      /* resto: 0 / GL_NONE si no esta soportado */
+    switch (pname) {
+        case GL_INTERNALFORMAT_PREFERRED:  out[0] = ifq_preferred(ifmt); break;
+        case GL_INTERNALFORMAT_RED_SIZE:   out[0] = fi->r; break;
+        case GL_INTERNALFORMAT_GREEN_SIZE: out[0] = fi->g; break;
+        case GL_INTERNALFORMAT_BLUE_SIZE:  out[0] = fi->b; break;
+        case GL_INTERNALFORMAT_ALPHA_SIZE: out[0] = fi->a; break;
+        case GL_INTERNALFORMAT_DEPTH_SIZE: out[0] = fi->d; break;
+        case GL_INTERNALFORMAT_STENCIL_SIZE: out[0] = fi->s; break;
+        case GL_INTERNALFORMAT_SHARED_SIZE:  out[0] = fi->shared; break;
+        case GL_INTERNALFORMAT_RED_TYPE:   out[0] = fi->r ? fi->type : GL_NONE; break;
+        case GL_INTERNALFORMAT_GREEN_TYPE: out[0] = fi->g ? fi->type : GL_NONE; break;
+        case GL_INTERNALFORMAT_BLUE_TYPE:  out[0] = fi->b ? fi->type : GL_NONE; break;
+        case GL_INTERNALFORMAT_ALPHA_TYPE: out[0] = fi->a ? fi->type : GL_NONE; break;
+        case GL_INTERNALFORMAT_DEPTH_TYPE: out[0] = fi->d ? fi->type : GL_NONE; break;
+        case GL_INTERNALFORMAT_STENCIL_TYPE: out[0] = fi->s ? fi->type : GL_NONE; break;
+        case GL_MAX_WIDTH: case GL_MAX_HEIGHT: case GL_MAX_DEPTH: case GL_MAX_LAYERS: case GL_MAX_COMBINED_DIMENSIONS:
+            if (target == GL_TEXTURE_BUFFER) { w = ifq_geti(GL_MAX_TEXTURE_BUFFER_SIZE); h = d = l = 1; }
+            else if (target == GL_RENDERBUFFER) { w = h = ifq_geti(GL_MAX_RENDERBUFFER_SIZE); d = l = 1; }
+            else {
+                w = h = ifq_geti(target == GL_TEXTURE_CUBE_MAP || target == GL_TEXTURE_CUBE_MAP_ARRAY ?
+                                 GL_MAX_CUBE_MAP_TEXTURE_SIZE : GL_MAX_TEXTURE_SIZE);
+                d = target == GL_TEXTURE_3D ? ifq_geti(GL_MAX_3D_TEXTURE_SIZE) : 1;
+                l = arr ? ifq_geti(GL_MAX_ARRAY_TEXTURE_LAYERS) : 1;
+                if (target == GL_TEXTURE_1D || target == GL_TEXTURE_1D_ARRAY) h = 1;
+            }
+            if (pname == GL_MAX_WIDTH) out[0] = w;
+            else if (pname == GL_MAX_HEIGHT) out[0] = h;
+            else if (pname == GL_MAX_DEPTH) out[0] = target == GL_TEXTURE_3D ? d : 0;
+            else if (pname == GL_MAX_LAYERS) out[0] = arr ? l : 0;
+            else out[0] = w * h * d * l;
+            break;
+        case GL_COLOR_COMPONENTS:   out[0] = ifq_nc(fi) > 0; break;
+        case GL_DEPTH_COMPONENTS:   out[0] = fi->d > 0; break;
+        case GL_STENCIL_COMPONENTS: out[0] = fi->s > 0; break;
+        case GL_COLOR_RENDERABLE:   out[0] = ifq_color_renderable(fi); break;
+        case GL_DEPTH_RENDERABLE:   out[0] = fi->d > 0; break;
+        case GL_STENCIL_RENDERABLE: out[0] = fi->s > 0; break;
+        case GL_FRAMEBUFFER_RENDERABLE: out[0] = target != GL_TEXTURE_BUFFER && rend ? GL_FULL_SUPPORT : GL_NONE; break;
+        case GL_FRAMEBUFFER_RENDERABLE_LAYERED:
+            out[0] = rend && (target == GL_TEXTURE_2D_ARRAY || target == GL_TEXTURE_3D || target == GL_TEXTURE_CUBE_MAP ||
+                              target == GL_TEXTURE_CUBE_MAP_ARRAY) ? GL_FULL_SUPPORT : GL_NONE;
+            break;
+        case GL_FRAMEBUFFER_BLEND:
+            out[0] = !ifq_color_renderable(fi) || ifq_is_int(fi) ? GL_NONE : fi->type == T_FL && fi->r == 32 ? GL_CAVEAT_SUPPORT : GL_FULL_SUPPORT;
+            break;
+        case GL_READ_PIXELS: out[0] = rend ? GL_FULL_SUPPORT : GL_NONE; break;
+        case GL_READ_PIXELS_FORMAT: case GL_TEXTURE_IMAGE_FORMAT: case GL_GET_TEXTURE_IMAGE_FORMAT:
+            ifq_xfer(fi, &xf, &xt); out[0] = xf; break;
+        case GL_READ_PIXELS_TYPE: case GL_TEXTURE_IMAGE_TYPE: case GL_GET_TEXTURE_IMAGE_TYPE:
+            ifq_xfer(fi, &xf, &xt); out[0] = xt; break;
+        case GL_MIPMAP: out[0] = tex && !ms && target != GL_TEXTURE_RECTANGLE ? GL_TRUE : GL_FALSE; break;
+        case GL_MANUAL_GENERATE_MIPMAP:
+            out[0] = tex && !ms && target != GL_TEXTURE_RECTANGLE && ifq_color_renderable(fi) && filt ? GL_FULL_SUPPORT : GL_NONE;
+            break;
+        case GL_AUTO_GENERATE_MIPMAP: out[0] = GL_FALSE; break;      /* GL_GENERATE_MIPMAP no existe en core */
+        case GL_COLOR_ENCODING: out[0] = ifq_srgb(fi->f) ? GL_SRGB : GL_LINEAR; break;
+        case GL_SRGB_READ:  out[0] = ifq_srgb(fi->f) ? GL_FULL_SUPPORT : GL_NONE; break;
+        case GL_SRGB_WRITE: out[0] = fi->f == GL_SRGB8_ALPHA8 ? GL_FULL_SUPPORT : GL_NONE; break;
+        case GL_SRGB_DECODE_ARB: out[0] = GL_NONE; break;           /* sin GL_TEXTURE_SRGB_DECODE_EXT */
+        case GL_FILTER: out[0] = tex && !ms && filt ? GL_FULL_SUPPORT : GL_NONE; break;
+        case GL_VERTEX_TEXTURE: case GL_FRAGMENT_TEXTURE: out[0] = tex ? GL_FULL_SUPPORT : GL_NONE; break;
+        case GL_COMPUTE_TEXTURE:        out[0] = tex && gl31_caps.es31 ? GL_FULL_SUPPORT : GL_NONE; break;
+        case GL_TESS_CONTROL_TEXTURE: case GL_TESS_EVALUATION_TEXTURE:
+            out[0] = tex && gl31_caps.tess ? GL_FULL_SUPPORT : GL_NONE; break;
+        case GL_GEOMETRY_TEXTURE:       out[0] = tex && gl31_caps.glsl_es >= 320 ? GL_FULL_SUPPORT : GL_NONE; break;
+        case GL_TEXTURE_SHADOW:
+            out[0] = fi->d && (target == GL_TEXTURE_2D || target == GL_TEXTURE_2D_ARRAY || target == GL_TEXTURE_CUBE_MAP ||
+                               target == GL_TEXTURE_1D || target == GL_TEXTURE_1D_ARRAY || target == GL_TEXTURE_RECTANGLE ||
+                               target == GL_TEXTURE_CUBE_MAP_ARRAY) ? GL_FULL_SUPPORT : GL_NONE;
+            break;
+        case GL_TEXTURE_GATHER: case GL_TEXTURE_GATHER_SHADOW: {
+            int gt = target == GL_TEXTURE_2D || target == GL_TEXTURE_2D_ARRAY || target == GL_TEXTURE_CUBE_MAP ||
+                     target == GL_TEXTURE_CUBE_MAP_ARRAY || target == GL_TEXTURE_1D || target == GL_TEXTURE_1D_ARRAY;
+            out[0] = gt && (pname == GL_TEXTURE_GATHER ? 1 : fi->d > 0) ? GL_FULL_SUPPORT : GL_NONE;
+            break;
+        }
+        case GL_SHADER_IMAGE_LOAD: case GL_SHADER_IMAGE_STORE: out[0] = img ? GL_FULL_SUPPORT : GL_NONE; break;
+        case GL_SHADER_IMAGE_ATOMIC:
+            imgs = fi->f == GL_R32I || fi->f == GL_R32UI;
+            out[0] = img && imgs ? GL_FULL_SUPPORT : GL_NONE;
+            break;
+        case GL_IMAGE_TEXEL_SIZE:          out[0] = img ? bits : 0; break;
+        case GL_IMAGE_COMPATIBILITY_CLASS: out[0] = img ? ifq_image_class(fi) : GL_NONE; break;
+        case GL_IMAGE_PIXEL_FORMAT: if (img) { ifq_xfer(fi, &xf, &xt); out[0] = xf; } break;
+        case GL_IMAGE_PIXEL_TYPE:   if (img) { ifq_xfer(fi, &xf, &xt); out[0] = xt; } break;
+        case GL_TEXTURE_COMPRESSED: out[0] = GL_FALSE; break;
+        case GL_CLEAR_BUFFER:       out[0] = ifq_buftex_fmt(fi->f) ? GL_FULL_SUPPORT : GL_NONE; break;
+        case GL_TEXTURE_VIEW:
+            out[0] = gl31_caps.texture_view && tex ? GL_FULL_SUPPORT : GL_NONE; break;
+        case GL_VIEW_COMPATIBILITY_CLASS:
+            out[0] = gl31_caps.texture_view && tex ? ifq_view_class(bits) : GL_NONE; break;
+        default: break;   /* SIMULTANEOUS_*, COMPRESSED_BLOCK_*, CLEAR_TEXTURE: no soportado -> 0 / GL_NONE */
+    }
+    return 1;
+}

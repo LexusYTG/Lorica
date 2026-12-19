@@ -298,6 +298,8 @@ int gl31_init(gl31_loader_fn loader)
         LOAD_OPT(glPopDebugGroup);
         LOAD_OPT(glObjectLabel);
         LOAD_OPT(glGetObjectLabel);
+        LOAD_OPT(glObjectPtrLabel);
+        LOAD_OPT(glGetObjectPtrLabel);
         if (!gl31_be.glDebugMessageCallback) gl31_caps.debug = 0;
     }
     /* LORICA_VK_TIMER=1: ignorar EXT_disjoint_timer_query y medir con timestamps de Vulkan

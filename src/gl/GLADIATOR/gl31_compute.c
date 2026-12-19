@@ -160,6 +160,20 @@ GLint gl31_glGetProgramResourceLocation(GLuint program, GLenum iface, const GLch
     return BE(glGetProgramResourceLocation)(program, iface, name);
 }
 
+/* GL 4.3: solo GL_PROGRAM_OUTPUT tiene indice (0, o 1 con dual-source blending). Se sirve con la tabla
+ * de glBindFragDataLocationIndexed; ES 3.1 no tiene esta funcion fuera de EXT_blend_func_extended. */
+GLint gl31_glGetProgramResourceLocationIndex(GLuint program, GLenum iface, const GLchar* name)
+{
+    GLint loc, idx;
+    if (iface != GL_PROGRAM_OUTPUT) { gl31_set_error(GL_INVALID_ENUM); return -1; }
+    if (!name) return -1;
+    if (!prog_linked(program)) return -1;
+    loc = gl31_glGetProgramResourceLocation(program, GL_PROGRAM_OUTPUT, name);
+    if (loc < 0) return -1;
+    idx = gl31_glGetFragDataIndex(program, name);
+    return idx < 0 ? 0 : idx;
+}
+
 /* GL_TYPE de un uniform sampler1D/Rect: el backend ve 2D, se informa el tipo de la app */
 void gl31_glGetProgramResourceiv(GLuint program, GLenum iface, GLuint index, GLsizei propCount,
                                  const GLenum* props, GLsizei bufSize, GLsizei* length, GLint* params)
