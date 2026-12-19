@@ -11,6 +11,7 @@ gcc -std=gnu11 -g -w test_lvk.c $R/src/vk/lvk.c -o test_lvk -ldl -lpthread && ./
 build test_timer.c && LORICA_VK_TIMER=1 ./test_timer
 build test_bufstore.c && LORICA_BUFSTORE=native ./test_bufstore && ./test_bufstore
 build test_lu.c && ./test_lu
+build test_lu_staged.c && ./test_lu_staged
 build test_idx.c
 for t in restart poly prims tf prov2; do ./test_idx $t; done
 build test_pixels.c && ./test_pixels

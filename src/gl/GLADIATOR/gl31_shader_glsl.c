@@ -700,6 +700,14 @@ static void strip_cd_decl(char* s)
     }
 }
 
+/* Correccion de gl_Position de la ultima etapa de vertices (glClipControl, glEnable(GL_DEPTH_CLAMP)).
+ * La comparten el VS (si es la ultima etapa), el TES y el GS: cada uno la aplica en su salida. */
+#define LU_UNIFORMS "uniform highp vec4 lorica_vs; uniform highp vec4 lorica_vs2;\n"
+#define LU_POS_FIX \
+    "    if (lorica_vs.z > 0.5) gl_Position.z = 2.0 * gl_Position.z - gl_Position.w;\n" \
+    "    if (lorica_vs2.x > 0.5 && gl_Position.w > 0.0) gl_Position.z = clamp(gl_Position.z, -gl_Position.w, gl_Position.w);\n" \
+    "    if (lorica_vs.w > 0.5) gl_Position.y = -gl_Position.y;\n"
+
 /* Aplica las reescrituras de uniforms propios. hdr va antes del codigo; tail, despues.
  * Devuelve 0 solo si no hay memoria. */
 static int lu_transform(char** ps, GLenum type, const gl31_conv_opts_t* op, sb_t* hdr, sb_t* tail)
@@ -721,11 +729,8 @@ static int lu_transform(char** ps, GLenum type, const gl31_conv_opts_t* op, sb_t
         s = rename_main(s, &found);
         if (!s) { *ps = NULL; return 0; }
         if (found) {
-            sb_str(hdr, "uniform highp vec4 lorica_vs; uniform highp vec4 lorica_vs2;\n");
-            sb_str(tail, "\nvoid main() {\n    lorica_main();\n"
-                         "    if (lorica_vs.z > 0.5) gl_Position.z = 2.0 * gl_Position.z - gl_Position.w;\n"
-                         "    if (lorica_vs2.x > 0.5 && gl_Position.w > 0.0) gl_Position.z = clamp(gl_Position.z, -gl_Position.w, gl_Position.w);\n"
-                         "    if (lorica_vs.w > 0.5) gl_Position.y = -gl_Position.y;\n");
+            sb_str(hdr, LU_UNIFORMS);
+            sb_str(tail, "\nvoid main() {\n    lorica_main();\n" LU_POS_FIX);
             sb_str(tail, wrote_ps ? "    if (lorica_vs.y > 0.5) gl_PointSize = lorica_vs.x;\n"
                                   : "    gl_PointSize = lorica_vs.x > 0.0 ? lorica_vs.x : 1.0;\n");
             if (gate_n > 0) {
@@ -740,6 +745,27 @@ static int lu_transform(char** ps, GLenum type, const gl31_conv_opts_t* op, sb_t
             g_info.lu = 1;
         }
         g_info.cd_n = cdn;
+    } else if ((type == GL_TESS_EVALUATION_SHADER || type == GL_GEOMETRY_SHADER) && op->last_stage) {
+        /* Programa con tessellation y/o geometry: la ultima etapa escribe la posicion final.
+         * TES: se renombra main() y se corrige gl_Position al volver.
+         * GS: cada EmitVertex() pasa por lorica_emit(), que corrige gl_Position antes de emitir
+         * (tras EmitVertex() los valores de salida quedan indefinidos, el GS los reescribe).
+         * No se emulan aqui gl_PointSize ni gl_ClipDistance (ES los exige con extensiones propias
+         * por etapa); un GS/TES que los escriba los pasa tal cual al backend. */
+        if (type == GL_TESS_EVALUATION_SHADER) {
+            s = rename_main(s, &found);
+            if (!s) { *ps = NULL; return 0; }
+            if (found) {
+                sb_str(hdr, LU_UNIFORMS);
+                sb_str(tail, "\nvoid main() {\n    lorica_main();\n" LU_POS_FIX "}\n");
+                g_info.lu = 1;
+            }
+        } else if (find_word(s, "EmitVertex")) {
+            if (!(s = repl_word(s, "EmitVertex", "lorica_emit"))) { *ps = NULL; return 0; }
+            sb_str(hdr, LU_UNIFORMS "void lorica_emit();\n");
+            sb_str(tail, "\nvoid lorica_emit() {\n" LU_POS_FIX "    EmitVertex();\n}\n");
+            g_info.lu = 1;
+        }
     } else if (type == GL_FRAGMENT_SHADER) {
         int pc = find_word(s, "gl_PointCoord") != NULL;
         int n = op->fs_cd;

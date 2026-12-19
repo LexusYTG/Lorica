@@ -1685,6 +1685,8 @@ void  gl31_query_reset(void);
  * sincronice (pipelines separables) sigue funcionando. */
 typedef struct {
     int last_vs;      /* este VS es la ultima etapa de vertices: se le inyecta el wrapper de main() */
+    int last_stage;   /* este GS/TES es la ultima etapa de vertices (GS si existe; si no, TES): wrapper de main()
+                       * (TES) o de EmitVertex() (GS) */
     int fs_cd;        /* FS: numero de clip distances emuladas que llegan del VS (0 = ninguna) */
 } gl31_conv_opts_t;
 typedef struct {

@@ -146,6 +146,8 @@ limits:
   fails; S3TC, RGTC, EAC and ETC2 are decoded on the GPU.
 - **`glLogicOp`** has no effect.
 - **`glClipControl`** does not remap viewport, scissor or `gl_FragCoord`.
+  With geometry/tessellation it fixes `gl_Position` in the last vertex stage,
+  but the emulated `gl_PointSize` / `gl_ClipDistance` are not applied there.
 - **Viewport / scissor / depth range arrays** only index 0
   (`GL_MAX_VIEWPORTS = 1`).
 - **Transform feedback object getters**, `glGetnUniform*`, and

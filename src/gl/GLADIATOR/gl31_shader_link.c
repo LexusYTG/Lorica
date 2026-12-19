@@ -17,6 +17,7 @@ typedef struct {
     int has_binds;                 /* el fuente del backend lleva layout(location) de BindFragDataLocation */
     gl31_sampler_info_t* smp;      /* samplers 1D/Rect reescritos (NULL si no hay) */
     int last_vs;                   /* VS: compilado como ultima etapa de vertices (wrapper de main) */
+    int last_stage;                /* GS/TES: compilado como ultima etapa de vertices (wrapper de EmitVertex/main) */
     int cd_n;                      /* VS: clip distances emuladas */
     int fs_cd;                     /* FS: clip distances emuladas que espera del VS */
     int fs_cd_want;                /* FS: las que pide el programa que se esta enlazando */
@@ -255,11 +256,12 @@ void gl31_glCompileShader(GLuint shader)
         memset(&info, 0, sizeof info);
         memset(&co, 0, sizeof co);
         co.last_vs = (sh->type == GL_VERTEX_SHADER);      /* se supone ultima etapa; LinkProgram corrige */
+        co.last_stage = (sh->type == GL_GEOMETRY_SHADER || sh->type == GL_TESS_EVALUATION_SHADER);
         gl31_glsl_set_opts(&co);
         conv = gl31_glsl_convert_ex(sh->source, sh->type, NULL, 0, &info, err, sizeof err);
         gl31_glsl_get_info(&ci);
         if (!conv) { set_str(&sh->log, err); return; }
-        sh->last_vs = co.last_vs; sh->cd_n = ci.cd_n; sh->fs_cd = 0;
+        sh->last_vs = co.last_vs; sh->last_stage = co.last_stage; sh->cd_n = ci.cd_n; sh->fs_cd = 0;
         sh->n_ssbo_unb = ci.n_ssbo_unb;
         memcpy(sh->ssbo_unb, ci.ssbo_unb, sizeof sh->ssbo_unb);
         free(sh->smp);
@@ -368,23 +370,31 @@ void gl31_glLinkProgram(GLuint program)
             return;
         }
     }
-    /* Etapas de vertices: con geometry/tessellation el wrapper de uniforms propios no se aplica
-     * (cada EmitVertex escribe gl_Position); sin ellas, el VS es la ultima etapa. */
+    /* Etapas de vertices: la correccion de gl_Position (glClipControl, depth clamp) debe aplicarse en la
+     * ULTIMA etapa antes del rasterizador: el GS si existe; si no, el TES; si no, el VS. Los shaders
+     * se compilan suponiendo que son la ultima etapa de su tipo y aqui se recompilan los que no lo son. */
     {
-        int staged = 0, want_cd = 0;
+        int staged = 0, has_gs = 0, want_cd = 0;
         for (k = 0; k < p->natt; k++) {
             shader_t* sh = sh_find(p->att[k]);
-            if (sh && (sh->type == GL_GEOMETRY_SHADER || sh->type == GL_TESS_CONTROL_SHADER ||
-                       sh->type == GL_TESS_EVALUATION_SHADER)) staged = 1;
+            if (!sh) continue;
+            if (sh->type == GL_GEOMETRY_SHADER) has_gs = 1;
+            if (sh->type == GL_GEOMETRY_SHADER || sh->type == GL_TESS_CONTROL_SHADER ||
+                sh->type == GL_TESS_EVALUATION_SHADER) staged = 1;
         }
         for (k = 0; k < p->natt; k++) {
             shader_t* sh = sh_find(p->att[k]);
             gl31_sampler_info_t info; gl31_conv_opts_t co; gl31_conv_info_t ci;
-            char err[512]; char* conv;
-            if (!sh || sh->type != GL_VERTEX_SHADER || !sh->source) continue;
-            if (sh->last_vs == !staged) { if (sh->last_vs) want_cd = sh->cd_n; continue; }
+            char err[512]; char* conv; int want_vs, want_st;
+            if (!sh || !sh->source) continue;
+            if (sh->type != GL_VERTEX_SHADER && sh->type != GL_GEOMETRY_SHADER &&
+                sh->type != GL_TESS_EVALUATION_SHADER) continue;
+            want_vs = (sh->type == GL_VERTEX_SHADER) ? !staged : 0;
+            want_st = (sh->type == GL_GEOMETRY_SHADER) ? 1 :
+                      (sh->type == GL_TESS_EVALUATION_SHADER) ? !has_gs : 0;
+            if (sh->last_vs == want_vs && sh->last_stage == want_st) { if (sh->last_vs) want_cd = sh->cd_n; continue; }
             memset(&info, 0, sizeof info); memset(&co, 0, sizeof co);
-            co.last_vs = !staged;
+            co.last_vs = want_vs; co.last_stage = want_st;
             gl31_glsl_set_opts(&co);
             conv = gl31_glsl_convert_ex(sh->source, sh->type, NULL, 0, &info, err, sizeof err);
             gl31_glsl_get_info(&ci);
@@ -394,7 +404,7 @@ void gl31_glLinkProgram(GLuint program)
             BE(glGetShaderiv)(sh->id, GL_COMPILE_STATUS, &ok);
             free(conv);
             if (!ok) { free(p->log); p->log = backend_log(1, sh->id); sh->compiled = 0; return; }
-            sh->last_vs = co.last_vs; sh->cd_n = ci.cd_n;
+            sh->last_vs = co.last_vs; sh->last_stage = co.last_stage; sh->cd_n = ci.cd_n;
             if (sh->last_vs) want_cd = sh->cd_n;
         }
         for (k = 0; k < p->natt; k++) { shader_t* sh = sh_find(p->att[k]); if (sh && sh->type == GL_FRAGMENT_SHADER) sh->fs_cd_want = want_cd; }

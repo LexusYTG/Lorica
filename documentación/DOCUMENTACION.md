@@ -234,7 +234,7 @@ puede expresar está en la sección 5. Los índices completos están en los apé
 | `glPrimitiveRestartIndex` (cualquier índice) | Emulado en GPU | Compute reescribe los índices |
 | `glPolygonMode(LINE/POINT)` | Emulado en GPU | Compute convierte triángulos en líneas/puntos |
 | `glProvokingVertex` | Nativo / en GPU | `FIRST` con `EXT/ANGLE_provoking_vertex`; sin ella, cada primitiva se rota en la GPU |
-| `glClipControl` | Emulado | `ZERO_TO_ONE` exacto en el VS (`z' = 2z - w`); `UPPER_LEFT` invierte Y y el sentido de las caras |
+| `glClipControl` | Emulado | `ZERO_TO_ONE` exacto (`z' = 2z - w`); `UPPER_LEFT` invierte Y y el sentido de las caras. La corrección se aplica en la última etapa de vértices: VS, o TES, o GS (en el GS, en cada `EmitVertex()`) |
 | `glPointSize`, origen de point sprite | Emulado | Reescritura GLSL con uniforms propios |
 | `GL_DEPTH_CLAMP`, `GL_CLIP_DISTANCEi` | Nativo / emulado | Con `EXT_depth_clamp` / `EXT_clip_cull_distance`; sin ellas, reescritura GLSL |
 | Tessellation (`GL_PATCHES`, `glPatchParameteri`) | Condicionado | Requiere tessellation en el backend |
@@ -423,7 +423,7 @@ genera además un error GL.
 | `glPolygonMode` | `LINE`/`POINT` en GPU. Con cull face se dibujan los bordes de todos los triángulos; no aplica a draws indirectos |
 | `glClampColor` | `CLAMP_READ_COLOR` aplicado en `glReadPixels` (buffers float); `CLAMP_VERTEX/FRAGMENT_COLOR` se registran (ES no recorta atributos ni color float) |
 | `glPointSize` | Wrapper del VS. No aplica a programas con geometry/tessellation ni a pipelines separables |
-| `glClipControl` | No remapea viewport, scissor ni `gl_FragCoord` |
+| `glClipControl` | No remapea viewport, scissor ni `gl_FragCoord`. En programas con geometry/tessellation corrige `gl_Position` (profundidad, flip de Y, depth clamp emulado), pero no emula `gl_PointSize` ni `gl_ClipDistance` en esas etapas (se pasan tal cual al backend) |
 | `glPixelStorei(UNPACK_SWAP_BYTES / LSB_FIRST)` | Se registran; `PACK_SWAP_BYTES` se aplica en `glReadPixels`. `LSB_FIRST` solo afecta a bitmaps (no existen en ES) |
 | `glPrimitiveRestartIndex` | Cualquier índice en draws normales; en draws indirectos solo el índice fijo |
 | `glProvokingVertex(GL_FIRST_VERTEX_CONVENTION)` | Nativo con `EXT/ANGLE_provoking_vertex`; si no, en GPU (tope de 8192 vértices para la paridad de strips con restart). No aplica a draws indirectos |
@@ -806,7 +806,16 @@ entre contextos sin locking; `double` pasa a `float` en GLSL; `LIBGL_FB=2` desac
 
 ---
 
-## 10. Novedades de la 1.4.5
+## 10. Novedades posteriores a la 1.4.5
+
+- `glClipControl` y el depth clamp emulado ahora funcionan en programas con geometry y/o tessellation. Antes la
+  corrección de `gl_Position` solo se inyectaba en el VS y solo si era la última etapa, de modo que con GS o TES
+  `ZERO_TO_ONE` y el flip de Y no tenían efecto (y `UPPER_LEFT` invertía el sentido de las caras sin voltear la
+  imagen, descartando la cara frontal con culling). Ahora se aplica una sola vez, en la última etapa: el GS si
+  existe (envolviendo `EmitVertex()`), si no el TES, si no el VS. Los shaders se compilan suponiendo que son la
+  última etapa de su tipo y `glLinkProgram` recompila los que no lo son. Prueba: `tests/hybrid/test_lu_staged.c`.
+
+## 10b. Novedades de la 1.4.5
 
 `version.h` pasa de 1.1.7 a **1.4.5**. Lo que esta versión incorpora respecto a lo que describía el README
 anterior:
