@@ -9,7 +9,7 @@
 
 void print_build_infos()
 {
-	SHUT_LOGD("v%d.%d.%d built on %s %s\n", MAJOR, MINOR, REVISION, __DATE__, __TIME__);
+	SHUT_LOGD("v%d.%d.%d %s built on %s %s\n", MAJOR, MINOR, REVISION, VERSION_SUFFIX, __DATE__, __TIME__);
 }
 
 // Banner de Lorica: una vez por proceso, solo si stderr es una terminal.
